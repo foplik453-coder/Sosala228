@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CryptoBot</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:Arial,sans-serif;background:#0a0a0f;color:#fff;min-height:100vh;padding-bottom:80px}
+        .header{background:#1a1a2e;padding:15px;text-align:center;position:sticky;top:0;z-index:100;border-bottom:1px solid #252540}
+        .header h1{font-size:20px;color:#f7931a}
+        .nav{display:flex;gap:5px;padding:10px;overflow-x:auto;background:#0a0a0f;position:sticky;top:70px;z-index:99}
+        .nav button{padding:10px 16px;border-radius:20px;border:1px solid #252540;background:#151520;color:#9e9eb8;font-size:13px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+        .nav button.active{background:#f7931a;color:#000;font-weight:bold;border-color:#f7931a}
+        .container{padding:10px;max-width:500px;margin:0 auto}
+        .tab{display:none}
+        .tab.active{display:block}
+        .coin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .coin-card{background:#151520;border-radius:14px;padding:12px;cursor:pointer;border:1px solid #252540;position:relative}
+        .coin-card:active{transform:scale(0.97);border-color:#f7931a}
+        .coin-sym{font-size:14px;font-weight:bold}
+        .coin-rank{font-size:9px;color:#9e9eb8;background:rgba(255,255,255,0.05);padding:2px 6px;border-radius:6px}
+        .coin-star{position:absolute;top:10px;right:10px;font-size:16px;cursor:pointer;z-index:2}
+        .coin-price{font-size:16px;font-weight:bold;color:#00e676;margin:4px 0}
+        .coin-change{font-size:11px;font-weight:bold}
+        .up{color:#00e676}.down{color:#ff3d5a}
+        .coin-vol{font-size:9px;color:#9e9eb8;margin-top:2px}
+        .pop-bar{height:3px;background:rgba(255,255,255,0.05);border-radius:2px;margin-top:6px;overflow:hidden}
+        .pop-fill{height:100%;background:#f7931a;border-radius:2px}
+        .section-title{font-size:14px;font-weight:bold;margin:16px 0 10px}
+        .search{width:100%;padding:10px 14px;background:#151520;border:1px solid #252540;border-radius:12px;color:#fff;font-size:13px;outline:none;margin:8px 0}
+        .search:focus{border-color:#f7931a}
+        .btn{width:100%;padding:12px;border:none;border-radius:14px;font-size:14px;font-weight:bold;cursor:pointer;margin:5px 0}
+        .btn:active{transform:scale(0.97)}
+        .btn-gold{background:#f7931a;color:#000}
+        .btn-outline{background:transparent;border:2px solid #f7931a;color:#f7931a}
+        .pf-summary{background:#1a1a35;border-radius:18px;padding:16px;text-align:center;border:1px solid #252540;margin-bottom:12px}
+        .pf-value{font-size:32px;font-weight:bold;color:#f7931a;margin:6px 0}
+        .pf-item{background:#151520;border-radius:14px;padding:12px;margin-bottom:6px;border:1px solid #252540}
+        .alert-item{background:#151520;border-radius:14px;padding:12px;margin-bottom:6px;border:1px solid #252540;display:flex;justify-content:space-between;align-items:center}
+        .modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.9);z-index:200;padding:20px}
+        .modal.active{display:flex;align-items:center;justify-content:center}
+        .modal-box{background:#151520;border-radius:20px;padding:16px;width:100%;max-width:350px;border:1px solid #252540}
+        .modal-close{float:right;background:rgba(255,255,255,0.1);border:none;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px}
+        .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;z-index:300;display:none;white-space:nowrap}
+        .toast.show{display:block}
+        .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#151520;display:flex;border-top:1px solid #252540;z-index:100;padding:5px}
+        .bottom-nav button{flex:1;padding:8px;border:none;background:none;color:#9e9eb8;font-size:9px;cursor:pointer;text-align:center}
+        .bottom-nav button.active{color:#f7931a}
+        .bottom-nav button span{font-size:20px;display:block}
+        .empty{text-align:center;padding:30px;color:#9e9eb8}
+        .empty-icon{font-size:50px}
+    </style>
+</head>
+<body>
+
+    <div class="header"><h1>🚀 CryptoBot Pro</h1></div>
+
+    <div class="nav" id="topNav">
+        <button class="active" data-tab="prices">💰 Цены</button>
+        <button data-tab="portfolio">💼 Портфель <span id="badgePF" style="font-size:10px;">0</span></button>
+        <button data-tab="favorites">⭐ Избранное <span id="badgeFav" style="font-size:10px;">0</span></button>
+        <button data-tab="alerts">🔔 Алерты <span id="badgeAlerts" style="font-size:10px;">0</span></button>
+    </div>
+
+    <div class="container">
+        <!-- Вкладка Цены -->
+        <div class="tab active" id="tab-prices">
+            <input type="text" class="search" id="searchInput" placeholder="🔍 Поиск монеты..." oninput="filterCoins()">
+            <div class="section-title">📈 Лидеры роста</div>
+            <div class="coin-grid" id="gainersGrid"></div>
+            <div class="section-title">📉 Падение</div>
+            <div class="coin-grid" id="losersGrid"></div>
+            <div class="section-title">🔥 Популярные</div>
+            <div class="coin-grid" id="popularGrid"></div>
+        </div>
+
+        <!-- Вкладка Портфель -->
+        <div class="tab" id="tab-portfolio">
+            <div class="pf-summary">
+                <div style="font-size:10px;color:#9e9eb8;">ОБЩАЯ СТОИМОСТЬ</div>
+                <div class="pf-value" id="pfValue">$0.00</div>
+                <div style="font-size:13px;" id="pfPnl">Добавьте монеты</div>
+            </div>
+            <div id="pfList"></div>
+            <button class="btn btn-gold" onclick="addToPortfolio()">➕ Добавить монету</button>
+            <button class="btn btn-outline" onclick="clearPortfolio()">🗑 Очистить портфель</button>
+        </div>
+
+        <!-- Вкладка Избранное -->
+        <div class="tab" id="tab-favorites">
+            <div class="coin-grid" id="favGrid"></div>
+        </div>
+
+        <!-- Вкладка Алерты -->
+        <div class="tab" id="tab-alerts">
+            <div id="alertList"></div>
+            <button class="btn btn-gold" onclick="addAlert()">➕ Создать алерт</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно -->
+    <div class="modal" id="coinModal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeModal()">✕</button>
+            <h2 id="modSym">BTC</h2>
+            <div style="font-size:32px;font-weight:bold;margin:8px 0;" id="modPrice">$0.00</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0;">
+                <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;text-align:center;">
+                    <div style="font-size:9px;color:#9e9eb8;">24ч</div>
+                    <div style="font-weight:bold;" id="modChange">0%</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;text-align:center;">
+                    <div style="font-size:9px;color:#9e9eb8;">Макс</div>
+                    <div style="font-weight:bold;" id="modHigh">$0</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;text-align:center;">
+                    <div style="font-size:9px;color:#9e9eb8;">Мин</div>
+                    <div style="font-weight:bold;" id="modLow">$0</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.05);padding:8px;border-radius:10px;text-align:center;">
+                    <div style="font-size:9px;color:#9e9eb8;">Объём</div>
+                    <div style="font-weight:bold;" id="modVolume">$0</div>
+                </div>
+            </div>
+            <button class="btn btn-gold" id="modFav" onclick="toggleFavModal()">⭐ В избранное</button>
+            <button class="btn btn-outline" onclick="addPfFromModal()">💼 В портфель</button>
+            <button class="btn btn-outline" onclick="addAlertFromModal()">🔔 Ал
+
+ерт</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Нижняя навигация -->
+    <div class="bottom-nav">
+        <button class="active" data-tab="prices"><span>💰</span>Цены</button>
+        <button data-tab="portfolio"><span>💼</span>Портфель</button>
+        <button data-tab="favorites"><span>⭐</span>Избранное</button>
+        <button data-tab="alerts"><span>🔔</span>Алерты</button>
+    </div>
+
+    <script>
+        // ДАННЫЕ
+        let allCoins = [];
+        let favorites = JSON.parse(localStorage.getItem('crypto_fav') || '[]');
+        let portfolio = JSON.parse(localStorage.getItem('crypto_pf') || '[]');
+        let alerts = JSON.parse(localStorage.getItem('crypto_alerts') || '[]');
+        let currentCoin = 'BTC';
+
+        // ЗАГРУЗКА ДАННЫХ
+        async function loadData() {
+            try {
+                const r = await fetch('https://api.binance.com/api/v3/ticker/24hr');
+                const d = await r.json();
+                allCoins = d.filter(i => i.symbol.endsWith('USDT')).map(i => ({
+                    s: i.symbol.replace('USDT', ''),
+                    p: parseFloat(i.lastPrice),
+                    c: parseFloat(i.priceChangePercent),
+                    h: parseFloat(i.highPrice),
+                    l: parseFloat(i.lowPrice),
+                    v: parseFloat(i.volume),
+                    q: parseFloat(i.quoteVolume)
+                })).filter(c => c.p > 0 && c.q > 50000);
+                
+                allCoins.sort((a,b) => b.q - a.q);
+                allCoins.forEach((c,i) => c.rank = i + 1);
+                
+                updateAll();
+            } catch(e) { console.error(e); }
+        }
+
+        function fmtPrice(p) {
+            if (!p) return '0';
+            if (p < 0.001) return p.toFixed(6);
+            if (p < 1) return p.toFixed(4);
+            if (p < 100) return p.toFixed(2);
+            return p.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+        }
+
+        function fmtVol(v) {
+            if (v > 1e9) return '$' + (v/1e9).toFixed(1) + 'B';
+            if (v > 1e6) return '$' + (v/1e6).toFixed(0) + 'M';
+            return '$' + (v/1e3).toFixed(0) + 'K';
+        }
+
+        function updateAll() {
+            updatePrices();
+            updatePortfolio();
+            updateFavorites();
+            updateAlerts();
+            updateBadges();
+        }
+
+        function coinHTML(c) {
+            let fav = favorites.includes(c.s);
+            let pop = Math.min(100, Math.round((c.q / (allCoins[0]?.q || 1)) * 100));
+            return `<div class="coin-card" onclick="openModal('${c.s}')">
+                <span class="coin-star" onclick="event.stopPropagation();toggleFav('${c.s}')">${fav?'⭐':'☆'}</span>
+                <div class="coin-sym">${c.s} <span class="coin-rank">#${c.rank}</span></div>
+                <div class="coin-price">$${fmtPrice(c.p)}</div>
+                <div class="coin-change ${c.c>=0?'up':'down'}">${c.c>=0?'📈 +':'📉 '}${c.c.toFixed(2)}%</div>
+                <div class="coin-vol">Vol: ${fmtVol(c.q)}</div>
+                <div class="pop-bar"><div class="pop-fill" style="width:${pop}%"></div></div>
+            </div>`;
+        }
+
+        function updatePrices() {
+            let q = document.getElementById('searchInput')?.value || '';
+            let coins = q ? allCoins.filter(c => c.s.toLowerCase().includes(q.toLowerCase())) : allCoins;
+            document.getElementById('gainersGrid').innerHTML = [...coins].sort((a,b)=>b.c-a.c).slice(0,6).map(coinHTML).join('');
+            document.getElementById('losersGrid').innerHTML = [...coins].sort((a,b)=>a.c-b.c).slice(0,6).map(coinHTML).join('');
+            document.getElementById('popularGrid').innerHTML = [...coins].sort((a,b)=>b.q-a.q).slice(0,20).map(coinHTML).join('');
+        }
+
+        function filterCoins() { updatePrices(); }
+
+        function updatePortfolio() {
+            let list = document.getElementById('pfList');
+            let val = document.getElementById('pfValue');
+            let pnl = document.getElementById('pfPnl');
+            
+            if (portfolio.length === 0) {
+                list.innerHTML = '<div class="empty"><div class="empty-icon">💼</div><p>Портфель пуст</p></div>';
+                val.textContent = '$0.00';
+                pnl.innerHTML = '<span style="color:#9e9eb8;">Добавьте монеты</span>';
+                return;
+            }
+            
+            let ti = 0, tc = 0;
+            list.innerHTML = portfolio.map((item, i) => {
+                let coin = allCoins.find(c => c.s === item.symbol);
+                let cp = coin ? coin.p : 0;
+                let ch = coin ? coin.c : 0;
+                let inv = item.amount * item.buyPrice;
+                let cur = item.amount * cp;
+                let p = cur - inv;
+                let pp = inv > 0 ? (p/inv)*100 : 0;
+                ti += inv; tc += cur;
+                return `<div class="pf-item">
+                    <div style="display:flex;justify-content:space-between;">
+                        <span style="font-weight:bold;">${item.symbol}</span>
+                        <span style="color:#ff3d5a;cursor:pointer;" onclick="removePf(${i})">🗑</span>
+                    </div>
+                    <div style="font-size:11px;color:#9e9eb8;">${item.amount} шт • Вход: $${fmtPrice(item.buyPrice)} • Сейчас: $${fmtPrice(cp)}</div>
+                    <div style="font-size:11px;color:#9e9eb8;">24ч: <span style="color:${ch>=0?'#00e676':'#ff3d5a'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span></div>
+                    <div style="font-weight:bold;color:${p>=0?'#00e676':'#ff3d5a'};">PnL: $${p.toFixed(2)} (${pp.toFixed(2)}%)</div>
+                </div>`;
+            }).join('');
+            
+            let tp = tc - ti;
+            let tpp = ti > 0 ? (tp/ti)*100 : 0;
+            val.textContent = '$' + fmtPrice(tc);
+            pnl.innerHTML = `<span style="color:${tp>=0?'#00e676':'#ff3d5a'}">PnL: $${tp.toFixed(2)} (${tpp.toFixed(2)}%)</span><br><span style="font-size:10px;color:#9e9eb8;">Инвестировано: $${fmtPrice(ti)}</span>`;
+        }
+
+        function updateFavorites() {
+            let favs = allCoins.filter(c => favorites.includes(c.s));
+            let grid = document.getElementById('favGrid');
+            grid.innerHTML = favs.length > 0 ? favs.map(coinHTML).join('') : '<div class="empty" style="grid-column:1/-1;"><div class="empty-icon">⭐</div><p>Избранное пусто</p></div>';
+        }
+
+        function updateAlerts() {
+            let list = document.getElementById('alertList');
+            if (alerts.length === 0) {
+                list.innerHTML = '<div class="empty"><div class="empty-icon">🔔</div><p>Нет алертов</p></div>';
+                return;
+            }
+            list.innerHTML = alerts.map((a,i) => {
+                let coin = allCoins.find(c => c.s === a.symbol);
+                return `<div class="alert-item">
+                    <div><strong>${a.symbol}</strong> <span style="font-size:11px;color:${a.dir==='above'?'#00e676':'#ff3d5a'}">${a.dir==='above'?'⬆️ ВЫШЕ':'⬇️ НИЖЕ'} $${fmtPrice(a.price)}</span>
+                    <div style="font-size:10px;color:#9e9eb8;">Сейчас: ${coin?'$'+fmtPrice(coin.p):'?'}</div></div>
+                    <span style="color:#ff3d5a;cursor:pointer;font-size:18px;" onclick="removeAlert(${i})">🗑</span>
+                </div>`;
+            }).join('');
+        }
+
+        function updateBadges() {
+            document.getElementById('badgePF').textContent = portfolio.length;
+            document.getElementById('badgeFav').textContent = favorites.length;
+            document.getElementById('badgeAlerts').textContent = alerts.length;
+        }
+
+        // НАВИГАЦИЯ
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            
+            document.querySelectorAll('.nav button, .bottom-nav button').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll(`[data-tab="${tab}"]`).forEach(b => b.classList.add('active'));
+        }
+
+        document.querySelectorAll('.nav button, .bottom-nav button').forEach(btn => {
+            btn.addEventListener('click', function() {
+                switchTab(this.dataset.tab);
+            });
+        });
+
+        // МОДАЛЬНОЕ ОКНО
+        function openModal(sym) {
+            currentCoin = sym;
+            let c = allCoins.find(x => x.s === sym);
+            if (!c) return;
+            document.getElementById('modSym').textContent = c.s + ' #' + c.rank;
+            document.getElementById('modPrice').textContent = '$' + fmtPrice(c.p);
+            document.getElementById('modChange').textContent = (c.c>=0?'+':'') + c.c.toFixed(2) + '%';
+            document.getElementById('modChange').style.color = c.c>=0?'#00e676':'#ff3d5a';
+            document.getElementById('modHigh').textContent = '$' + fmtPrice(c.h);
+            document.getElementById('modLow').textContent = '$' + fmtPrice(c.l);
+            document.getElementById('modVolume').textContent = fmtVol(c.q);
+            document.getElementById('modFav').textContent = favorites.includes(sym) ? '⭐ Удалить из избранного' : '☆ В избранное';
+            document.getElementById('coinModal').classList.add('active');
+        }
+
+        function closeModal() { document.getElementById('coinModal').classList.remove('active'); }
+
+        // ИЗБРАННОЕ
+        function toggleFav(sym) {
+            let i = favorites.indexOf(sym);
+            if (i >= 0) { favorites.splice(i,1); toast('❌ Удалено'); }
+            else { favorites.push(sym); toast('⭐ Добавлено'); }
+            localStorage.setItem('crypto_fav', JSON.stringify(favorites));
+            updateAll();
+        }
+
+        function toggleFavModal() { toggleFav(currentCoin); }
+
+        // ПОРТФЕЛЬ
+        function addToPortfolio() {
+            let s = prompt('Символ (BTC):'); if (!s) return;
+            let a = prompt('Количество:'); if (!a) return;
+            let p = prompt('Цена покупки USD:'); if (!p) return;
+            portfolio.push({symbol:s.toUpperCase(), amount:parseFloat(a), buyPrice:parseFloat(p), date:new Date().toISOString()});
+            localStorage.setItem('crypto_pf', JSON.stringify(portfolio));
+            updateAll(); switchTab('portfolio'); toast('✅ Добавлено!');
+        }
+
+        function addPfFromModal() {
+            let a = prompt(`Количество ${currentCoin}:`,'1'); if (!a) return;
+            let c = allCoins.find(x => x.s === currentCoin);
+            let p = prompt('Цена покупки USD:', c ? fmtPrice(c.p) : ''); if (!p) return;
+            portfolio.push({symbol:currentCoin, amount:parseFloat(a), buyPrice:parseFloat(p), date:new Date().toISOString()});
+            localStorage.setItem('crypto_pf', JSON.stringify(portfolio));
+            updateAll(); closeModal(); toast('✅ Добавлено!');
+        }
+
+        function removePf(i) { portfolio.splice(i,1); localStorage.setItem('crypto_pf', JSON.stringify(portfolio)); updateAll(); }
+        
+        function clearPortfolio() {
+            if (confirm('Очистить?')) { portfolio = []; localStorage.setItem('crypto_pf', JSON.stringify(portfolio)); updateAll(); }
+        }
+
+        // АЛЕРТЫ
+        function addAlert() {
+            let s = prompt('Символ:'); if (!s) return;
+            let d = confirm('Выше? OK=выше, Отмена=ниже') ? 'above' : 'below';
+            let p = prompt('Цена USD:'); if (!p) return;
+            alerts.push({symbol:s.toUpperCase(), dir:d, price:parseFloat(p), date:new Date().toISOString()});
+            localStorage.setItem('crypto_alerts', JSON.stringify(alerts));
+            updateAll(); toast('🔔 Алерт создан!');
+        }
+
+        function addAlertFromModal() {
+            let d = confirm('Выше? OK=выше, Отмена=ниже') ? 'above' : 'below';
+            let c = allCoins.find(x => x.s === currentCoin);
+            let p = prompt('Цена USD:', c ? fmtPrice(c.p) : ''); if (!p) return;
+            alerts.push({symbol:currentCoin, dir:d, price:parseFloat(p), date:new Date().toISOString()});
+            localStorage.setItem('crypto_alerts', JSON.stringify(alerts));
+            updateAll(); closeModal(); toast('🔔 Алерт создан!');
+        }
+
+        function removeAlert(i) { alerts.splice(i,1); localStorage.setItem('crypto_alerts', JSON.stringify(alerts)); updateAll(); }
+
+        // TOAST
+        function toast(msg) {
+            let t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        // ПРОВЕРКА АЛЕРТОВ
+        setInterval(() => {
+            alerts.forEach((a,i) => {
+                let c = allCoins.find(x => x.s === a.symbol);
+                if (!c) return;
+                if ((a.dir === 'above' && c.p >= a.price) || (a.dir === 'below' && c.p <= a.price)) {
+                    alerts.splice(i,1);
+                    localStorage.setItem('crypto_alerts', JSON.stringify(alerts));
+                    updateAll();
+                    alert(`🚨 АЛЕРТ! ${a.symbol} достиг $${fmtPrice(c.p)}`);
+                }
+            });
+        }, 15000);
+
+        // ЗАПУСК
+        loadData();
+        setInterval(loadData, 30000);
+    </script>
+</body>
+  </html>
